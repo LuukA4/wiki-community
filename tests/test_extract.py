@@ -65,3 +65,11 @@ def test_parse_json_object_with_list_content():
     assert parse_json_object([{"type": "text", "text": '```json\n{"a": 2}\n```'}]) == {"a": 2}
     assert parse_json_object([]) == {}
     assert parse_json_object(None) == {}
+
+
+def test_content_to_text_handles_thinking_chunks():
+    from lore_sync.extract import content_to_text
+
+    assert content_to_text([{"type": "thinking", "thinking": "even nadenken"}]) == "even nadenken"
+    assert content_to_text([{"type": "thinking", "thinking": [{"type": "text", "text": "abc"}]}]) == "abc"
+    assert content_to_text([{"type": "text", "text": '{"a":1}'}, {"type": "thinking", "thinking": "x"}]) == '{"a":1}\nx'

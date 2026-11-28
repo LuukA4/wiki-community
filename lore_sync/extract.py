@@ -42,9 +42,21 @@ def content_to_text(content) -> str:
             if isinstance(part, str):
                 parts.append(part)
             elif isinstance(part, dict):
-                text = part.get("text", "")
+                # TextChunk: {"type": "text", "text": "..."}
+                text = part.get("text")
                 if text:
                     parts.append(str(text))
+                    continue
+                # ThinkChunk: {"type": "thinking", "thinking": "..." of [{"text": ...}]}
+                thinking = part.get("thinking")
+                if isinstance(thinking, str):
+                    parts.append(thinking)
+                elif isinstance(thinking, list):
+                    for t in thinking:
+                        if isinstance(t, str):
+                            parts.append(t)
+                        elif isinstance(t, dict) and t.get("text"):
+                            parts.append(str(t["text"]))
         return "\n".join(parts)
     return str(content)
 
@@ -116,16 +128,25 @@ class Extractor:
             log.warning("extract %s: model weigerde (refusal): %s", title, refusal)
         text = content_to_text(raw)
         parsed = parse_json_object(raw)
+        if not parsed:
+            # SDK kan bij json_schema ook een geparsed object vullen (message.parsed)
+            message_parsed = getattr(message, "parsed", None)
+            if message_parsed is not None:
+                try:
+                    parsed = json.loads(message_parsed.model_dump_json()) if hasattr(message_parsed, "model_dump_json") else dict(message_parsed)
+                except Exception:
+                    parsed = {}
         counts = {k: len(v) for k, v in parsed.items() if isinstance(v, list)}
         log.info(
-            "extract %s: content_type=%s len=%d parsed_counts=%s",
+            "extract %s: content_type=%s len=%d parsed_counts=%s raw_repr=%r",
             title,
             type(raw).__name__,
             len(text),
             counts,
+            repr(raw)[:500],
         )
         if not counts and text:
-            log.warning("extract %s: parse leverde niets op, raw_head=%r", title, text[:500])
+            log.warning("extract %s: parse leverde niets op, text_head=%r", title, text[:500])
         result = {}
         for t in types:
             items = parsed.get(t)
