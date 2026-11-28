@@ -1,7 +1,7 @@
 import json
 import re
 
-from . import drive_source
+from . import local_source
 from .chunking import IMAGE_LINE, split_sections
 from .merge import normalize_name
 
@@ -99,20 +99,19 @@ def build_report(per_file: list, pages: list) -> dict:
 
 def run_verify(settings, pages: list) -> dict:
     sources_cfg = settings.sources
-    service = drive_source.build_service(settings.google_credentials_json)
     files = sorted(
-        drive_source.iter_folder_files(service, settings.drive_folder_ids),
+        local_source.iter_local_files(settings.sources_dir),
         key=lambda f: f.get("name", "").lower(),
     )
     per_file = []
     for meta in files:
-        if drive_source.EXPORT_MIME.get(meta.get("mimeType")) is None:
+        if local_source.EXPORT_MIME.get(meta.get("mimeType")) is None:
             continue
         name = meta.get("name", "")
         lowered = name.lower()
         if any(skip in lowered for skip in sources_cfg.get("skip_title_contains", [])):
             continue
-        text = drive_source.export_file_text(service, meta)
+        text = local_source.export_file_text(meta)
         if not text.strip():
             continue
         per_file.append(compare_file(meta, text, pages))
