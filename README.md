@@ -74,11 +74,12 @@ Welke entiteitstypes uit welk document worden gehaald, staat in `config/sources.
 
 ## Bronnen aanleveren: `sources/`
 
-Er is **geen Google Drive-connector of service account** nodig. Exporteer de lore-documenten zelf uit Drive (Docs → downloaden als Markdown, Sheets → CSV, afbeeldingen als .jpg/.png) en zet ze in `sources/` (submappen mag), commit en push. `lore_sync.local_source` leest die map recursief: `.md`/`.txt`/`.csv` als tekstbron, image-extensies als afbeelding, de rest wordt overgeslagen. De map stel je in via `sources_dir` in `config/sources.json`.
+Er is **geen Google Drive-connector of service account** nodig in de automation. De documenten in `sources/` worden bijgewerkt via de chat-assistent ("update sources uit Drive" → PR → merge); handmatig mag ook: exporteer uit Drive (Docs → Markdown, Sheets → CSV, afbeeldingen als .jpg/.png), zet ze in `sources/` (submappen mag), commit en push — de workflow `sync-and-import.yml` draait dan vanzelf. `lore_sync.local_source` leest de map recursief: `.md`/`.txt`/`.csv` als tekstbron, image-extensies als afbeelding, de rest wordt overgeslagen. De map stel je in via `sources_dir` in `config/sources.json`. `sources/SOURCES.md` documenteert de provenance (welk Drive-document waar staat).
 
 ## Import naar Firestore
 
-- **Via GitHub Actions (aanbevolen):** `.github/workflows/import-pages.yml` — handmatig starten via **Run workflow** (standaard dry-run). Gebruikt alleen de secrets `FIREBASE_PROJECT_ID` + `FIREBASE_SERVICE_ACCOUNT_JSON` en importeert `dry-run/pages.json` naar collectie `pages`; als `dry-run/images.json` aanwezig is, worden ook die afbeeldingen naar collectie `images` geïmporteerd.
+- **Volledig automatisch (aanbevolen):** `.github/workflows/sync-and-import.yml` — draait bij elke push naar `main` die `sources/`, `config/sources.json` of `lore_sync/` raakt, en ook handmatig via **Run workflow**. De workflow doet alles in één run: (1) `sync --dry-run --output dry-run/pages.json` met AI-extractie uit `sources/`, (2) commit van `dry-run/` (pages.json, images.json, verify-report.json) als audit + artifact, (3) import naar Firestore (`import` + `import-images`). Nodige secrets: `MISTRAL_API_KEY` (altijd) en `FIREBASE_PROJECT_ID` + `FIREBASE_SERVICE_ACCOUNT_JSON` (alleen bij echte import). Zet `dry_run=true` bij een handmatige run om niets te overschrijven; `force=true` overschrijft bestaande pagina's (zonder force blijven handgemaakte pagina's zoals Harold Artus behouden).
+- **Alleen import (als je pages.json lokaal hebt gemaakt):** `.github/workflows/import-pages.yml` — handmatig via **Run workflow** (standaard dry-run). Gebruikt alleen de secrets `FIREBASE_PROJECT_ID` + `FIREBASE_SERVICE_ACCOUNT_JSON` en importeert `dry-run/pages.json` naar collectie `pages`; als `dry-run/images.json` aanwezig is, worden ook die afbeeldingen naar collectie `images` geïmporteerd.
 - **Lokaal:** met het Firebase service account als bestand (zie onderstaand commando).
 
 ```bash
@@ -99,11 +100,11 @@ python -m lore_sync import-images dry-run/images.json     # afbeeldingen (als aa
 
 ### Mistral AI
 
-Maak een API-key aan op [console.mistral.ai](https://console.mistral.ai) → lokaal env `MISTRAL_API_KEY` (de Actions-import heeft hem niet nodig). Model instelbaar via `MISTRAL_MODEL` (standaard `mistral-large-latest`).
+Maak een API-key aan op [console.mistral.ai](https://console.mistral.ai) → lokaal env `MISTRAL_API_KEY`, en als repo-secret `MISTRAL_API_KEY` voor de automatische workflow `sync-and-import.yml`. Model instelbaar via `MISTRAL_MODEL` (standaard `mistral-large-latest`).
 
 ### GitHub Actions
 
-Zet in de repo onder **Settings → Secrets and variables → Actions** de secrets: `FIREBASE_PROJECT_ID`, `FIREBASE_SERVICE_ACCOUNT_JSON`. Secrets zijn write-only: ik kan ze niet uitlezen — lokaal gebruik je het key-bestand.
+Zet in de repo onder **Settings → Secrets and variables → Actions** de secrets: `MISTRAL_API_KEY`, `FIREBASE_PROJECT_ID`, `FIREBASE_SERVICE_ACCOUNT_JSON`. Secrets zijn write-only: ik kan ze niet uitlezen — lokaal gebruik je het key-bestand.
 
 ## Lokaal draaien
 
