@@ -19,12 +19,15 @@ permissions:
 
 jobs:
   sync:
-    # Route B heeft een Google service account nodig (Drive read). Zonder het secret
-    # GOOGLE_SERVICE_ACCOUNT_JSON slaat de geplande (cron) run over in plaats van te
-    # falen; een handmatige workflow_dispatch draait altijd (en geeft dan de duidelijke
-    # validatie-foutmelding uit lore_sync.config.validate).
-    if: github.event_name == 'workflow_dispatch' || secrets.GOOGLE_SERVICE_ACCOUNT_JSON != ''
     runs-on: ubuntu-latest
+    env:
+      # Let op: de secrets-context mag NIET in een if-condition (parse-fout
+      # "Unrecognized named-value: 'secrets'"). Aanwezigheid van het secret via
+      # job-level env doorgeven en in de step-condition op env testen.
+      # Zonder GOOGLE_SERVICE_ACCOUNT_JSON slaat de geplande (cron) run de
+      # sync-stap over (groen/skip) in plaats van rood te falen; een handmatige
+      # workflow_dispatch draait altijd en geeft dan de duidelijke validatie-fout.
+      ROUTE_B_SECRET_PRESENT: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON != '' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -36,6 +39,7 @@ jobs:
         run: pip install -r requirements.txt
 
       - name: Sync draaien
+        if: github.event_name == 'workflow_dispatch' || env.ROUTE_B_SECRET_PRESENT == 'true'
         env:
           MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
           MISTRAL_MODEL: ${{ vars.MISTRAL_MODEL || 'mistral-large-latest' }}
