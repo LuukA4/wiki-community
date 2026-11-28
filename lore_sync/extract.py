@@ -41,9 +41,26 @@ def parse_json_object(raw: str) -> dict:
     return data if isinstance(data, dict) else {}
 
 
+def _load_mistral_cls():
+    """Import de Mistral-clientklasse over mistralai-versies heen.
+
+    mistralai 1.x/2.x: `from mistralai import Mistral`.
+    mistralai 3.x heeft geen top-level __init__.py meer; de klasse staat in
+    `mistralai.client` (anders: ImportError "unknown location").
+    """
+    try:
+        from mistralai import Mistral
+
+        return Mistral
+    except ImportError:
+        from mistralai.client import Mistral
+
+        return Mistral
+
+
 class Extractor:
     def __init__(self, api_key: str, model: str, pause: float = 0.5):
-        from mistralai import Mistral
+        Mistral = _load_mistral_cls()
 
         self.client = Mistral(api_key=api_key)
         self.model = model

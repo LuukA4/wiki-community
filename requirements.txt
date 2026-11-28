@@ -1,2 +1,4 @@
-mistralai>=1.0.0
+# mistralai 3.x heeft geen top-level `Mistral` meer (verplaatst naar mistralai.client)
+# en een andere client-API; deze code richt zich op de 1.x-API.
+mistralai>=1.0.0,<2
 firebase-admin>=6.5.0
