@@ -38,6 +38,7 @@
     { "match": "volkeren", "types": ["organization", "religion", "country"] },
     { "match": "bevolkingsgroepen", "types": ["organization", "country"] },
     { "match": "cultuur", "types": ["religion", "organization", "country"] },
+    { "match": "kaurum", "types": ["region", "country"] },
     { "match": "woordenboek", "types": [] },
     { "match": "namen", "types": [] },
     { "match": "hoofddocument", "types": ["country", "region", "city", "character", "timeline_event", "organization", "deity", "religion", "item"] }
