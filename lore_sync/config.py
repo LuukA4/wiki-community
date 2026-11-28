@@ -11,13 +11,12 @@ SPREADSHEET_MIME = "application/vnd.google-apps.spreadsheet"
 
 @dataclass
 class Settings:
-    drive_folder_ids: list
     mistral_api_key: str
     mistral_model: str
-    google_credentials_json: str
     firebase_project_id: str
     firebase_credentials_json: str
     sources_path: Path
+    sources_dir: Path
     sources: dict = field(default_factory=dict)
     dry_run: bool = False
     force: bool = False
@@ -35,18 +34,17 @@ def load_sources(path) -> dict:
         return json.load(fh)
 
 
-def load_settings(sources_path=None, dry_run=False, force=False, folders=None) -> Settings:
+def load_settings(sources_path=None, dry_run=False, force=False) -> Settings:
     path = Path(sources_path) if sources_path else DEFAULT_SOURCES_PATH
     sources = load_sources(path)
-    folder_ids = folders or sources.get("folders") or [os.environ.get("DRIVE_ROOT_FOLDER_ID", "")]
+    sources_dir = REPO_ROOT / sources.get("sources_dir", "sources")
     return Settings(
-        drive_folder_ids=[f for f in folder_ids if f],
         mistral_api_key=os.environ.get("MISTRAL_API_KEY", ""),
         mistral_model=os.environ.get("MISTRAL_MODEL", "mistral-large-latest"),
-        google_credentials_json=os.environ.get("GOOGLE_SERVICE_ACCOUNT_JSON", ""),
         firebase_project_id=os.environ.get("FIREBASE_PROJECT_ID", ""),
         firebase_credentials_json=os.environ.get("FIREBASE_SERVICE_ACCOUNT_JSON", ""),
         sources_path=path,
+        sources_dir=sources_dir,
         sources=sources,
         dry_run=dry_run or _bool(os.environ.get("DRY_RUN", "false")),
         force=force or _bool(os.environ.get("FORCE", "false")),
@@ -56,13 +54,10 @@ def load_settings(sources_path=None, dry_run=False, force=False, folders=None) -
     )
 
 
-def validate(settings: Settings, need_drive: bool = True, need_mistral: bool = True, need_firestore: bool = True) -> list:
+def validate(settings: Settings, need_sources: bool = True, need_mistral: bool = True, need_firestore: bool = True) -> list:
     problems = []
-    if need_drive:
-        if not settings.drive_folder_ids:
-            problems.append("Geen Drive folder IDs: zet 'folders' in config/sources.json of DRIVE_ROOT_FOLDER_ID.")
-        if not settings.google_credentials_json:
-            problems.append("GOOGLE_SERVICE_ACCOUNT_JSON ontbreekt (service account JSON met Drive read-toegang).")
+    if need_sources and not settings.sources_dir.is_dir():
+        problems.append(f"sources_dir ontbreekt of is geen map: {settings.sources_dir} (zet 'sources_dir' in config/sources.json).")
     if need_mistral and not settings.mistral_api_key:
         problems.append("MISTRAL_API_KEY ontbreekt.")
     if need_firestore:

@@ -3,7 +3,7 @@ import logging
 import time
 from pathlib import Path
 
-from . import chunking, drive_source, images, merge, rawblocks
+from . import chunking, images, local_source, merge, rawblocks
 from .config import SPREADSHEET_MIME
 from .csv_parse import parse_timeline_csv
 from .extract import Extractor
@@ -73,11 +73,8 @@ def build_pages(entities: dict, sources_cfg: dict) -> list:
     return pages
 
 
-def collect_drive_image(service, meta: dict, mime: str, all_images: dict, max_image_bytes: int, export_mime: str = None) -> str:
-    if export_mime:
-        raw = drive_source.export_file_bytes(service, meta["id"], export_mime)
-    else:
-        raw = drive_source.download_file_bytes(service, meta["id"])
+def collect_image(meta: dict, mime: str, all_images: dict, max_image_bytes: int) -> str:
+    raw = local_source.read_file_bytes(meta)
     image = {
         "name": meta.get("name", ""),
         "data": images.data_url_from_bytes(raw, mime),
@@ -93,7 +90,6 @@ def collect_drive_image(service, meta: dict, mime: str, all_images: dict, max_im
 
 def run_sync(settings, only_types=None, output_path=None) -> dict:
     sources_cfg = settings.sources
-    service = drive_source.build_service(settings.google_credentials_json)
     extractor = Extractor(settings.mistral_api_key, settings.mistral_model, settings.request_pause)
     max_image_bytes = int(sources_cfg.get("max_image_data_url_bytes", images.MAX_DATA_URL_BYTES))
     sink = FirestoreSink(
@@ -104,8 +100,8 @@ def run_sync(settings, only_types=None, output_path=None) -> dict:
         images_collection=sources_cfg.get("images_collection", "images"),
     )
 
-    files = sorted(drive_source.iter_folder_files(service, settings.drive_folder_ids), key=lambda f: f.get("name", "").lower())
-    log.info("%d bestanden gevonden in Drive", len(files))
+    files = sorted(local_source.iter_local_files(settings.sources_dir), key=lambda f: f.get("name", "").lower())
+    log.info("%d bestanden gevonden in %s", len(files), settings.sources_dir)
     all_entities = {}
     all_images = {}
     file_summary = []
@@ -115,19 +111,11 @@ def run_sync(settings, only_types=None, output_path=None) -> dict:
         if is_skipped(meta.get("name", ""), sources_cfg):
             log.info("Overslaan (regel): %s", meta.get("name"))
             continue
-        if drive_source.is_image_mime(mime):
-            status = collect_drive_image(service, meta, mime, all_images, max_image_bytes)
+        if local_source.is_image_mime(mime):
+            status = collect_image(meta, mime, all_images, max_image_bytes)
             image_summary.append({"file": meta.get("name"), "fileId": meta["id"], "status": status})
             continue
-        if mime == drive_source.DRAWING_MIME:
-            drawing_meta = dict(meta, name=f"{meta.get('name', '')}.png")
-            status = collect_drive_image(
-                service, drawing_meta, drive_source.DRAWING_EXPORT_MIME, all_images, max_image_bytes,
-                export_mime=drive_source.DRAWING_EXPORT_MIME,
-            )
-            image_summary.append({"file": meta.get("name"), "fileId": meta["id"], "status": status})
-            continue
-        if drive_source.EXPORT_MIME.get(mime) is None:
+        if local_source.EXPORT_MIME.get(mime) is None:
             log.info("Overslaan (type %s): %s", mime, meta.get("name"))
             continue
         if not settings.force:
@@ -136,7 +124,7 @@ def run_sync(settings, only_types=None, output_path=None) -> dict:
                 log.info("Ongewijzigd, overslaan: %s", meta.get("name"))
                 continue
         log.info("Verwerken: %s (%s)", meta.get("name"), mime)
-        text = drive_source.export_file_text(service, meta)
+        text = local_source.export_file_text(meta)
         if not text.strip():
             log.info("  leeg, overslaan")
             continue
@@ -213,9 +201,8 @@ def run_sync(settings, only_types=None, output_path=None) -> dict:
     }
 
 
-def list_drive_files(settings) -> list:
-    service = drive_source.build_service(settings.google_credentials_json)
+def list_source_files(settings) -> list:
     return [
         {"id": m["id"], "name": m.get("name"), "mimeType": m.get("mimeType"), "modifiedTime": m.get("modifiedTime")}
-        for m in sorted(drive_source.iter_folder_files(service, settings.drive_folder_ids), key=lambda f: f.get("name", ""))
+        for m in sorted(local_source.iter_local_files(settings.sources_dir), key=lambda f: f.get("name", ""))
     ]

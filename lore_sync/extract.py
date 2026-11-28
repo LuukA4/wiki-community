@@ -5,8 +5,8 @@ import time
 from .schemas import build_extract_schema, schema_json
 
 SYSTEM_PROMPT = (
-    "Je bent een extractie-assistent voor een fantasy-wiki. Je krijgt tekst uit een Google Drive "
-    "lore-document (Nederlands) en een JSON-schema. Haal ALLE entiteiten op die expliciet in de tekst "
+    "Je bent een extractie-assistent voor een fantasy-wiki. Je krijgt tekst uit een lore-bronbestand "
+    "(Nederlands) en een JSON-schema. Haal ALLE entiteiten op die expliciet in de tekst "
     "voorkomen en zet ze in het gevraagde JSON-formaat. Verzin niets: alleen entiteiten die in de tekst "
     "staan. Gebruik null of [] voor missende velden. Verwijder wiki-link tekens {} uit namen. "
     "Geef bij 'jaar' een getal (negatief = vóór jaar 0). Antwoord met ALLEEN geldige JSON, geen tekst eromheen."
