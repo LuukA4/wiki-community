@@ -45,3 +45,23 @@ def test_load_mistral_cls_returns_callable():
     cls = _load_mistral_cls()
     assert callable(cls)
     assert cls.__name__ == "Mistral"
+
+
+def test_content_to_text_handles_list_parts():
+    from lore_sync.extract import content_to_text
+
+    assert content_to_text(None) == ""
+    assert content_to_text("abc") == "abc"
+    assert content_to_text([{"type": "text", "text": '{"a": 1}'}]) == '{"a": 1}'
+    assert content_to_text(["x", {"type": "text", "text": "y"}]) == "x\ny"
+    assert content_to_text([{"type": "image", "image_url": "..."}]) == ""
+    assert content_to_text(123) == "123"
+
+
+def test_parse_json_object_with_list_content():
+    from lore_sync.extract import parse_json_object
+
+    assert parse_json_object([{"type": "text", "text": '{"character": []}'}]) == {"character": []}
+    assert parse_json_object([{"type": "text", "text": '```json\n{"a": 2}\n```'}]) == {"a": 2}
+    assert parse_json_object([]) == {}
+    assert parse_json_object(None) == {}

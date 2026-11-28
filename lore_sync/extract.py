@@ -22,10 +22,35 @@ def build_user_prompt(title: str, text: str, types) -> str:
     )
 
 
-def parse_json_object(raw: str) -> dict:
-    if not raw:
+def content_to_text(content) -> str:
+    """Normaliseer message.content naar platte tekst.
+
+    Bij structured output (json_schema) geeft de Mistral-API content soms
+    terug als een LIST van content-parts, bijv.
+    [{"type": "text", "text": "{...}"}] — daar mag geen .strip() op.
+    """
+    if content is None:
+        return ""
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        parts = []
+        for part in content:
+            if isinstance(part, str):
+                parts.append(part)
+            elif isinstance(part, dict):
+                text = part.get("text", "")
+                if text:
+                    parts.append(str(text))
+        return "\n".join(parts)
+    return str(content)
+
+
+def parse_json_object(raw) -> dict:
+    text = content_to_text(raw)
+    if not text:
         return {}
-    text = raw.strip()
+    text = text.strip()
     text = re.sub(r"^```(?:json)?\s*", "", text)
     text = re.sub(r"\s*```$", "", text)
     try:
