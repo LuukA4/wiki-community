@@ -105,7 +105,7 @@ def run_verify(settings, pages: list) -> dict:
     )
     per_file = []
     for meta in files:
-        if local_source.EXPORT_MIME.get(meta.get("mimeType")) is None:
+        if not local_source.is_text_mime(meta.get("mimeType")):
             continue
         name = meta.get("name", "")
         lowered = name.lower()

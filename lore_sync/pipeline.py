@@ -115,7 +115,7 @@ def run_sync(settings, only_types=None, output_path=None) -> dict:
             status = collect_image(meta, mime, all_images, max_image_bytes)
             image_summary.append({"file": meta.get("name"), "fileId": meta["id"], "status": status})
             continue
-        if local_source.EXPORT_MIME.get(mime) is None:
+        if not local_source.is_text_mime(mime):
             log.info("Overslaan (type %s): %s", mime, meta.get("name"))
             continue
         if not settings.force:
