@@ -1,0 +1,127 @@
+name: Sync sources naar Firestore (automatisch)
+
+# Volledige pipeline in één workflow, geen handmatige stappen:
+#   1. sync:   AI-extractie uit sources/ -> dry-run/pages.json (+ images.json, verify-report.json)
+#   2. commit: dry-run resultaat wordt terug gecommit (audit) + als artifact bewaard
+#   3. import: dry-run/pages.json -> Firestore (pages), images.json -> images
+#
+# Triggers:
+#   - push naar main die sources/, config/sources.json of lore_sync/ raakt
+#   - handmatig via Run workflow (inputs: dry_run / force)
+#
+# Nodige secrets (Settings -> Secrets and variables -> Actions):
+#   MISTRAL_API_KEY                 (voor de sync/AI-extractie)
+#   FIREBASE_PROJECT_ID             (alleen bij echte import, niet bij dry-run)
+#   FIREBASE_SERVICE_ACCOUNT_JSON   (alleen bij echte import, niet bij dry-run)
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Dry run: sync + import tonen, maar NIETS naar Firestore schrijven"
+        type: boolean
+        default: false
+      force:
+        description: "Overschrijf pagina's/afbeeldingen die al in Firestore bestaan"
+        type: boolean
+        default: false
+  push:
+    branches: [main]
+    paths:
+      - "sources/**"
+      - "config/sources.json"
+      - "lore_sync/**"
+      - "requirements.txt"
+      - ".github/workflows/sync-and-import.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-and-import
+  cancel-in-progress: false
+
+jobs:
+  sync-and-import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # secrets-context mag niet in job-level `if`; via env doorgeven en in step-`if` testen
+      MISTRAL_KEY_PRESENT: ${{ secrets.MISTRAL_API_KEY != '' }}
+      FIREBASE_KEYS_PRESENT: ${{ secrets.FIREBASE_PROJECT_ID != '' && secrets.FIREBASE_SERVICE_ACCOUNT_JSON != '' }}
+      DRY_RUN_INPUT: ${{ inputs.dry_run || 'false' }}
+      FORCE_INPUT: ${{ inputs.force || 'false' }}
+    steps:
+      - name: Checkout (volledige history)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Installeer dependencies
+        run: pip install -r requirements.txt
+
+      - name: Check MISTRAL_API_KEY
+        if: env.MISTRAL_KEY_PRESENT != 'true'
+        run: |
+          echo "::error::Secret MISTRAL_API_KEY ontbreekt. Zet hem onder Settings > Secrets and variables > Actions > New repository secret."
+          exit 1
+
+      - name: Check FIREBASE-secrets (alleen nodig bij echte import)
+        if: env.DRY_RUN_INPUT == 'false' && env.FIREBASE_KEYS_PRESENT != 'true'
+        run: |
+          echo "::error::FIREBASE_PROJECT_ID / FIREBASE_SERVICE_ACCOUNT_JSON ontbreken maar dry_run=false. Zet de secrets of draai met dry_run=true."
+          exit 1
+
+      # ---- Stap 1: sync (AI-extractie uit sources/, schrijft NOOIT naar Firestore) ----
+      - name: Sync sources/ -> dry-run/pages.json (AI-extractie)
+        env:
+          MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
+          MISTRAL_MODEL: ${{ vars.MISTRAL_MODEL || 'mistral-large-latest' }}
+        run: python -m lore_sync sync --dry-run --output dry-run/pages.json
+
+      - name: Verify-rapport (tekst/links verloren?)
+        run: python -m lore_sync verify --pages dry-run/pages.json --output dry-run/verify-report.json
+
+      - name: Bewaar dry-run als artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dry-run-output
+          path: dry-run/
+          retention-days: 14
+
+      # ---- Stap 2: commit dry-run resultaat terug naar de repo (audit trail) ----
+      - name: Commit dry-run output
+        continue-on-error: true
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add dry-run/
+          if git diff --cached --quiet; then
+            echo "Geen wijzigingen in dry-run/"
+          else
+            git commit -m "chore: sync dry-run output (pages, images, verify-report)"
+            git push || echo "::warning::Push geweigerd (bv. branch protection op main) — dry-run staat in elk geval in de artifact 'dry-run-output'"
+          fi
+
+      # ---- Stap 3: import naar Firestore ----
+      - name: Import pagina's naar Firestore
+        env:
+          FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+          DRY_RUN: ${{ env.DRY_RUN_INPUT }}
+          FORCE: ${{ env.FORCE_INPUT }}
+        run: python -m lore_sync import dry-run/pages.json
+
+      - name: Import afbeeldingen naar Firestore (indien images.json aanwezig)
+        if: hashFiles('dry-run/images.json') != ''
+        env:
+          FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+          DRY_RUN: ${{ env.DRY_RUN_INPUT }}
+          FORCE: ${{ env.FORCE_INPUT }}
+        run: python -m lore_sync import-images dry-run/images.json
