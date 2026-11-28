@@ -1,8 +1,11 @@
 import json
+import logging
 import re
 import time
 
 from .schemas import build_extract_schema, schema_json
+
+log = logging.getLogger(__name__)
 
 SYSTEM_PROMPT = (
     "Je bent een extractie-assistent voor een fantasy-wiki. Je krijgt tekst uit een lore-bronbestand "
@@ -106,7 +109,23 @@ class Extractor:
             temperature=0,
         )
         time.sleep(self.pause)
-        parsed = parse_json_object(response.choices[0].message.content)
+        message = response.choices[0].message
+        raw = message.content
+        refusal = getattr(message, "refusal", None)
+        if refusal:
+            log.warning("extract %s: model weigerde (refusal): %s", title, refusal)
+        text = content_to_text(raw)
+        parsed = parse_json_object(raw)
+        counts = {k: len(v) for k, v in parsed.items() if isinstance(v, list)}
+        log.info(
+            "extract %s: content_type=%s len=%d parsed_counts=%s",
+            title,
+            type(raw).__name__,
+            len(text),
+            counts,
+        )
+        if not counts and text:
+            log.warning("extract %s: parse leverde niets op, raw_head=%r", title, text[:500])
         result = {}
         for t in types:
             items = parsed.get(t)
