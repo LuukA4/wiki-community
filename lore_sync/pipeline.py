@@ -3,7 +3,7 @@ import logging
 import time
 from pathlib import Path
 
-from . import chunking, drive_source, images, merge
+from . import chunking, drive_source, images, merge, rawblocks
 from .config import SPREADSHEET_MIME
 from .csv_parse import parse_timeline_csv
 from .extract import Extractor
@@ -154,12 +154,20 @@ def run_sync(settings, only_types=None, output_path=None) -> dict:
             log.info("  geen entiteitstypes voor deze titel, overslaan")
             continue
         entities = collect_from_file(meta, text, types, sources_cfg, extractor, settings)
+        attach_blocks = sources_cfg.get("attach_source_blocks", True)
+        name_blocks = rawblocks.split_name_blocks(text) if attach_blocks else {}
         for entity_type, bucket in entities.items():
             nf = name_field(entity_type)
             for item in bucket.values():
                 key = normalize_name(str(item.get(nf, "")))
                 if key in block_map:
                     item.setdefault("afbeeldingen", []).extend(block_map[key])
+                if attach_blocks and entity_type != "timeline_event":
+                    blok = name_blocks.get(key)
+                    if blok is None:
+                        blok = rawblocks.find_section_for(str(item.get(nf, "")), text)
+                    if blok:
+                        item.setdefault("bronblokken", {})[source_ref(meta)] = rawblocks.block_to_markdown(blok)
             merge.merge_entities(all_entities, entity_type, list(bucket.values()), source_ref(meta))
         file_summary.append({"file": meta.get("name"), "fileId": meta["id"], "entities": {t: len(b) for t, b in entities.items()}})
         sink.set_state(meta["id"], meta, {t: len(b) for t, b in entities.items()})

@@ -59,3 +59,21 @@ def test_merge_keeps_wiki_links_in_text_fields_but_strips_name():
     item = entities["character"]["anna"]
     assert item["naam"] == "Anna"
     assert item["informatie"] == "Kent {Bollet} en {Ventium}."
+
+
+def test_merge_merges_source_blocks_per_source():
+    entities = {}
+    merge_entities(
+        entities,
+        "character",
+        [{"naam": "Anna", "bronblokken": {"doc A (idA)": "blok uit A"}}],
+        "doc A (idA)",
+    )
+    merge_entities(
+        entities,
+        "character",
+        [{"naam": "{Anna}", "bronblokken": {"doc B (idB)": "blok uit B", "doc A (idA)": "oudere versie"}}],
+        "doc B (idB)",
+    )
+    item = entities["character"]["anna"]
+    assert item["bronblokken"] == {"doc A (idA)": "blok uit A", "doc B (idB)": "blok uit B"}
