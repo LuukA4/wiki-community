@@ -25,6 +25,10 @@ def is_image_mime(mime) -> bool:
     return bool(mime) and mime.startswith(IMAGE_MIME_PREFIX)
 
 
+def is_text_mime(mime) -> bool:
+    return mime in EXPORT_MIME.values()
+
+
 def iter_local_files(sources_dir) -> list:
     root = Path(sources_dir)
     metas = []
