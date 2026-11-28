@@ -37,3 +37,11 @@ def test_build_user_prompt_contains_title_schema_and_text():
     assert "Lore - Personen" in prompt
     assert "Naam: X" in prompt
     assert '"character"' in prompt
+
+
+def test_load_mistral_cls_returns_callable():
+    from lore_sync.extract import _load_mistral_cls
+
+    cls = _load_mistral_cls()
+    assert callable(cls)
+    assert cls.__name__ == "Mistral"
