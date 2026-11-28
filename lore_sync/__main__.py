@@ -116,7 +116,8 @@ def main(argv=None) -> int:
         return 0
 
     need_firestore = args.command == "sync" and not settings.dry_run
-    problems = validate(settings, need_sources=True, need_mistral=True, need_firestore=need_firestore)
+    need_mistral = args.command == "sync"
+    problems = validate(settings, need_sources=True, need_mistral=need_mistral, need_firestore=need_firestore)
     if problems:
         for problem in problems:
             logging.error(problem)
