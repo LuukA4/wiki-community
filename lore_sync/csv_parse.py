@@ -12,7 +12,12 @@ def _clean(value):
 
 
 def parse_timeline_csv(text: str) -> list:
-    reader = csv.DictReader(io.StringIO(text))
+    lines = text.splitlines()
+    # Google Sheets-export via read_file_content begint met een "Sheet: ..."-regel;
+    # die is geen CSV-header en moet eraf
+    while lines and ("," not in lines[0]):
+        lines.pop(0)
+    reader = csv.DictReader(io.StringIO("\n".join(lines)))
     events = []
     for row in reader:
         titel = _clean(row.get("Titel"))

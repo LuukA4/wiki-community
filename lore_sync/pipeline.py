@@ -88,9 +88,15 @@ def collect_image(meta: dict, mime: str, all_images: dict, max_image_bytes: int)
     return "collected"
 
 
-def run_sync(settings, only_types=None, output_path=None) -> dict:
+def run_sync(settings, only_types=None, output_path=None, mock: bool = False) -> dict:
     sources_cfg = settings.sources
-    extractor = Extractor(settings.mistral_api_key, settings.mistral_model, settings.request_pause)
+    if mock:
+        from .mock_extract import MockExtractor
+
+        extractor = MockExtractor()
+        log.info("MOCK-modus: regelgebaseerde extractie, geen Mistral-API")
+    else:
+        extractor = Extractor(settings.mistral_api_key, settings.mistral_model, settings.request_pause)
     max_image_bytes = int(sources_cfg.get("max_image_data_url_bytes", images.MAX_DATA_URL_BYTES))
     sink = FirestoreSink(
         settings.firebase_project_id,
@@ -154,6 +160,9 @@ def run_sync(settings, only_types=None, output_path=None) -> dict:
                     blok = name_blocks.get(key)
                     if blok is None:
                         blok = rawblocks.find_section_for(str(item.get(nf, "")), text)
+                    if blok is None and not name_blocks:
+                        # bestand zonder Naam-blokken: hele tekst als bronblok
+                        blok = text
                     if blok:
                         item.setdefault("bronblokken", {})[source_ref(meta)] = rawblocks.block_to_markdown(blok)
             merge.merge_entities(all_entities, entity_type, list(bucket.values()), source_ref(meta))

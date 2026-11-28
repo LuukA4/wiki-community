@@ -106,6 +106,17 @@ Maak een API-key aan op [console.mistral.ai](https://console.mistral.ai) → lok
 
 Zet in de repo onder **Settings → Secrets and variables → Actions** de secrets: `MISTRAL_API_KEY`, `FIREBASE_PROJECT_ID`, `FIREBASE_SERVICE_ACCOUNT_JSON`. Secrets zijn write-only: ik kan ze niet uitlezen — lokaal gebruik je het key-bestand.
 
+## Lokaal testdraaien zonder Mistral-API (`--mock`)
+
+Voor een snelle test-loop van de hele pipeline zonder API-key:
+
+```bash
+python -m lore_sync sync --dry-run --mock --output /tmp/pages.json
+python -m lore_sync verify --pages /tmp/pages.json
+```
+
+`--mock` gebruikt `lore_sync.mock_extract.MockExtractor`: regelgebaseerd, uit de `Naam:`-blokken (zelfde blokken die als bronblok aan de pagina hangen). Handig om output-vorm (pagina's, links, lege content) te checken vóór een echte run.
+
 ## Lokaal draaien
 
 ```bash

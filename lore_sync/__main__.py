@@ -20,6 +20,7 @@ def main(argv=None) -> int:
     sync.add_argument("--config", help="Pad naar sources.json")
     sync.add_argument("--types", nargs="*", help="Beperk tot deze entiteitstypes")
     sync.add_argument("--output", help="Schrijf de resulterende pagina's als JSON naar dit pad")
+    sync.add_argument("--mock", action="store_true", help="Offline testmodus: regelgebaseerde extractie zonder Mistral-API (voor lokale test-loops)")
     listing = sub.add_parser("list", help="Toon alle bronbestanden in sources_dir")
     listing.add_argument("--config", help="Pad naar sources.json")
     imp = sub.add_parser("import", help="Importeer een pages.json naar Firestore (geen brondir nodig)")
@@ -116,7 +117,7 @@ def main(argv=None) -> int:
         return 0
 
     need_firestore = args.command == "sync" and not settings.dry_run
-    need_mistral = args.command == "sync"
+    need_mistral = args.command == "sync" and not getattr(args, "mock", False)
     problems = validate(settings, need_sources=True, need_mistral=need_mistral, need_firestore=need_firestore)
     if problems:
         for problem in problems:
@@ -127,7 +128,7 @@ def main(argv=None) -> int:
         print(json.dumps(list_source_files(settings), ensure_ascii=False, indent=2))
         return 0
 
-    summary = run_sync(settings, only_types=args.types, output_path=args.output)
+    summary = run_sync(settings, only_types=args.types, output_path=args.output, mock=getattr(args, "mock", False))
     print(json.dumps(summary, ensure_ascii=False, indent=2))
     return 0
 
