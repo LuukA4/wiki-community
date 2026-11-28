@@ -19,6 +19,11 @@ permissions:
 
 jobs:
   sync:
+    # Route B heeft een Google service account nodig (Drive read). Zonder het secret
+    # GOOGLE_SERVICE_ACCOUNT_JSON slaat de geplande (cron) run over in plaats van te
+    # falen; een handmatige workflow_dispatch draait altijd (en geeft dan de duidelijke
+    # validatie-foutmelding uit lore_sync.config.validate).
+    if: github.event_name == 'workflow_dispatch' || secrets.GOOGLE_SERVICE_ACCOUNT_JSON != ''
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

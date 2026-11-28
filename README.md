@@ -85,7 +85,7 @@ python -m lore_sync import-images dry-run/images.json     # afbeeldingen (als aa
 
 Let op: `MISTRAL_API_KEY` is alleen voor LLM-calls (api.mistral.ai) — daar kun je **niet** Drive mee lezen. De Drive-toegang zit in de aparte google_drive-connector van de Mistral-sessie. Die connector is sessie-gebonden: een GitHub Actions-run kan daar niet bij.
 
-**Route B — volledige sync in GitHub Actions (optioneel):** hiervoor is wél een Google Cloud project + service account nodig (zie hieronder). De workflow `.github/workflows/sync-lore.yml` draait wekelijks (zondag 03:00 UTC) en handmatig via **Run workflow** (standaard als dry run).
+**Route B — volledige sync in GitHub Actions (optioneel):** hiervoor is wél een Google Cloud project + service account nodig (zie hieronder). De workflow `.github/workflows/sync-lore.yml` draait wekelijks (zondag 03:00 UTC) en handmatig via **Run workflow** (standaard als dry run). Let op: de geplande run slaat over (skip) zolang het secret `GOOGLE_SERVICE_ACCOUNT_JSON` ontbreekt — Route A is de aanbevolen route; voeg het secret pas toe als je Route B wilt inschakelen.
 
 ### Google Drive-toegang via service account (alleen Route B)
 
