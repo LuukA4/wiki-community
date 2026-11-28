@@ -30,3 +30,13 @@ def test_export_text_and_read_bytes(tmp_path):
     metas = {m["name"]: m for m in local_source.iter_local_files(_make_sources(tmp_path))}
     assert "Naam: Anna" in local_source.export_file_text(metas["Lore - Personen.md"])
     assert local_source.read_file_bytes(metas["foto.png"]) == b"\x89PNG"
+
+
+def test_is_text_mime_matches_by_mime_not_extension():
+    from lore_sync import local_source
+    assert local_source.is_text_mime("application/vnd.google-apps.document")
+    assert local_source.is_text_mime("application/vnd.google-apps.spreadsheet")
+    assert not local_source.is_text_mime(".md")
+    assert not local_source.is_text_mime("image/jpeg")
+    assert not local_source.is_text_mime("application/octet-stream")
+    assert not local_source.is_text_mime(None)

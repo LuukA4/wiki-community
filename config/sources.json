@@ -44,5 +44,5 @@
   ],
   "default_types": ["character", "country", "region", "city", "timeline_event", "organization", "deity", "religion", "item"],
   "default_spreadsheet_types": ["timeline_event"],
-  "skip_title_contains": ["to do", "naamloos"]
+  "skip_title_contains": ["to do", "naamloos", "sources.md"]
 }
