@@ -176,7 +176,12 @@ def entity_to_page(entity_type: str, item: dict, page_cfg: dict) -> dict:
             value = _cell_value(item.get(spec))
         if value:
             rows.append({"cells": [label, value]})
-    content = build_content(entity_type, item)
+    blokken = item.get("bronblokken") or {}
+    if blokken:
+        parts = [to_wiki_links(str(b).strip()) for _, b in sorted(blokken.items())]
+        content = "\n\n".join(p for p in parts if p)
+    else:
+        content = build_content(entity_type, item)
     image_lines = [str(x) for x in item.get("afbeeldingen", []) if x]
     if image_lines:
         section = "## Afbeeldingen\n\n" + "\n".join(image_lines)

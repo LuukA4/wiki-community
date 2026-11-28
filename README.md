@@ -22,6 +22,12 @@ lore_sync.page_builder      entiteit → `pages`-document in het exacte formaat 
    │                          ({cells: [label, waarde]}), infoboxCaption, content als Markdown
    │                          ({Naam} wiki-links uit Drive worden [[Naam]]; linkdoelen worden
    │                          genormaliseerd naar bestaande paginatitels; {?}/{-} vallen weg)
+   │
+lore_sync.rawblocks         per bronbestand het volledige `Naam:`-blok (of, bij prose-docs, de
+   │                          sectie die met de entiteitnaam begint) als `bronblokken` aan de
+   │                          entiteit hangen → content bevat de VOLLEDIGE brontekst, niet alleen
+   │                          de door de LLM samengevatte velden (zet `attach_source_blocks` in
+   │                          config/sources.json op false om dit uit te zetten)
    ▼
 lore_sync.images             afbeeldingen: losse image/*-bestanden en drawings uit Drive plus in
    │                          Docs ingebedde afbeeldingen (data-URI's in de markdown-export) →
@@ -135,7 +141,7 @@ Zonder Firestore-credentials kun je met `--dry-run` (of `DRY_RUN=true`) de extra
 
 `python -m lore_sync verify` exporteret elke Drive-bron opnieuw en vergelijkt die met de pagina's (uit `--pages dry-run/pages.json`, of uit Firestore als je `--pages` weglaat). Per bronbestand rapporteert het: aantal tekens/secties in de bron, hoeveel pagina's daraus zijn voortgekomen (via `sources` of titel-in-tekst), hoeveel tekens die pagina's tonen (content + infobox), de coverage-ratio, `{...}`-linkverwijzingen in de bron vs `[[...]]`-links op de site, en welke linkdoelen ontbreken. Met `--output` schrijf je het hele rapport als JSON.
 
-Bekende verliesposten die dit inzichtelijk maakt: alleen de gewhiteliste velden per entiteitstype worden paginatekst (`CONTENT_SECTIONS` in `lore_sync/page_builder.py`), de LLM vat lange tekst samen, velden buiten het schema in `lore_sync/schemas.py` vallen weg, en pagina's met `Informatie: -` in de bron krijgen geen content.
+Bekende verliesposten die dit inzichtelijk maakt: zonder bronblokken worden alleen de gewhiteliste velden per entiteitstype paginatekst (`CONTENT_SECTIONS` in `lore_sync/page_builder.py`), vat de LLM lange tekst samen, vallen velden buiten het schema in `lore_sync/schemas.py` weg, en krijgen pagina's met `Informatie: -` in de bron geen content. Met `attach_source_blocks: true` (standaard) staat in `content` in plaats daarvan de volledige brontekst per entiteit (labels als `**Label:**`, `{Naam}` → `[[Naam]]`, afbeeldingen als `![..](images/..)`); de LLM-velden blijven de infobox voeden en dienen als fallback als er geen bronblok is.
 
 ## Afbeeldingen overzetten
 

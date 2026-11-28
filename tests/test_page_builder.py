@@ -117,3 +117,25 @@ def test_entity_to_page_adds_images_section():
     page = entity_to_page("region", item, {"category": "Regio's", "caption": "Regio"})
     assert "## Afbeeldingen\n\n![wapen](images/kaurum-wapen.png)" in page["content"]
     assert "## Beschrijving" in page["content"]
+
+
+def test_entity_to_page_uses_full_source_block_when_present():
+    item = {
+        "naam": "Aasha",
+        "titel": "Duistere godin",
+        "beschrijving": "Wederhelft van Asmodeus.",
+        "bronblokken": {
+            "Lore - Goden (idG)": "**Titels:** Duistere godin\n**Wederhelft:** Asmodeus (samen paars)\nKronos is als wederhelft samengekomen met {Aasha}.",
+        },
+    }
+    page = entity_to_page("deity", item, {"category": "Goden", "caption": "God"})
+    assert "Wederhelft van Asmodeus." not in page["content"]  # ruwe blok vervangt de samenvatting
+    assert "**Titels:** Duistere godin" in page["content"]
+    assert "[[Aasha]]" in page["content"]  # {..} -> [[..]] in bronblok
+    assert page["infoboxRows"][0]["cells"] == ["Naam", "Aasha"]
+
+
+def test_entity_to_page_falls_back_to_sections_without_source_block():
+    item = {"naam": "Ventium", "beschrijving": "Stad in {Koringland}."}
+    page = entity_to_page("city", item, {"category": "Steden", "caption": "Stad"})
+    assert page["content"] == "## Beschrijving\n\nStad in [[Koringland]]."

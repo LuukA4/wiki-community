@@ -3,6 +3,7 @@
   "pages_collection": "pages",
   "images_collection": "images",
   "max_image_data_url_bytes": 700000,
+  "attach_source_blocks": true,
   "entity_pages": {
     "character": { "category": "Personages", "caption": "Personage" },
     "country": { "category": "Landen", "caption": "Land" },

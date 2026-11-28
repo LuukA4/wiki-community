@@ -4,12 +4,12 @@ import re
 
 from .chunking import IMAGE_LINE
 from .merge import normalize_name, slugify
+from .rawblocks import NAME_LINE
 
 MAX_DATA_URL_BYTES = 700_000
 
 DATA_URI_IMAGE = re.compile(r"!\[([^\]]*)\]\(data:(image/[a-zA-Z0-9.+-]+);base64,([A-Za-z0-9+/=\s]+)\)")
 IMAGE_REF = re.compile(r"!\[[^\]]*\]\(images/[^)]+\)")
-NAME_LINE = re.compile(r"^\s*Naam:\s*(.+?)\s*$", re.MULTILINE)
 DATA_URL = re.compile(r"^data:(image/[a-zA-Z0-9.+-]+);base64,(.*)$", re.DOTALL)
 
 MIME_EXT = {
