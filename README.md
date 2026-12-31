@@ -1,5 +1,7 @@
 # wiki-community
 
+**Gehoste webpagina:** [Legendarium](https://the-lore-wiki.web.app)
+
 Automatische synchronisatie van de lore-bronnen uit `sources/` naar de Firestore-database van de wiki-website. **Geen Google Drive-connectie nodig**: je exporteert de documenten zelf (eenmalig of periodiek) naar `sources/` en commit ze. De documenten worden eerst door AI (Mistral) omgezet naar gestructureerde entiteiten (personages, landen, steden, tijdlijn, ...), die daarna als documenten in Firestore worden weggeschreven.
 
 ## Architectuur
